@@ -16,6 +16,8 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     volumes:
       - db_data:/var/lib/postgresql/data
+      # in the event the above storage is not found create db
+      - ./db/init.sql:/docker-entrypoint-initdb.d/1-init.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U roomhealth -d roomhealth"]
       interval: 5s
@@ -33,6 +35,29 @@ services:
       db:
         condition: service_healthy
     restart: unless-stopped
+
+  link:
+    build: ./link
+    environment:
+      DATABASE_URL: postgresql://roomhealth:${POSTGRES_PASSWORD}@db:5432/roomhealth
+      MQTT_HOST: mosquitto
+    depends_on:
+      db:
+        condition: service_healthy
+      mosquitto:
+        condition: service_started
+    restart: unless-stopped
+
+  sim:
+    build: ./sim
+    environment:
+      MQTT_HOST: mosquitto
+      NODE_ID: bathroom
+      INTERVAL_S: "2"
+      BATCH_SIZE: "5"
+    depends_on:
+      - mosquitto
+    profiles: ["sim"]
 
 volumes:
   mosquitto_data:
